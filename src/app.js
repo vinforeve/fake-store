@@ -1,6 +1,10 @@
 import { StatusBar } from "expo-status-bar";
-import React, { useMemo, useState } from "react";
-import { NavigationContainer } from "@react-navigation/native";
+import React, { useLayoutEffect, useMemo, useState } from "react";
+import {
+  NavigationContainer,
+  useNavigation,
+  useNavigationState,
+} from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import CategoriesScreen from "./view/CategoriesScreen";
@@ -13,6 +17,9 @@ import { Ionicons } from "@expo/vector-icons";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+/** Home 内嵌 Stack 里，只有这些路由显示底部 Tab；其余路由默认隐藏，新增页面不用再来改逻辑 */
+const HOME_STACK_SHOW_TAB_BAR = new Set(["Categories"]);
 
 function ShopStack({ onAddToCart }) {
   return (
@@ -42,6 +49,31 @@ function ShopStack({ onAddToCart }) {
       </Stack.Screen>
     </Stack.Navigator>
   );
+}
+
+function HomeTabContent({ onAddToCart }) {
+  const navigation = useNavigation();
+
+  const nestedRouteName = useNavigationState((state) => {
+    const home = state?.routes?.find((r) => r.name === "HomeTab");
+    const stackState = home?.state;
+    if (!stackState?.routes?.length) {
+      return "Categories";
+    }
+    const idx = stackState.index ?? 0;
+    return stackState.routes[idx]?.name ?? "Categories";
+  });
+
+  useLayoutEffect(() => {
+    const showTab = HOME_STACK_SHOW_TAB_BAR.has(nestedRouteName);
+    navigation.setOptions({
+      tabBarStyle: showTab
+        ? { backgroundColor: "#ffffff" }
+        : { display: "none", height: 0 },
+    });
+  }, [navigation, nestedRouteName]);
+
+  return <ShopStack onAddToCart={onAddToCart} />;
 }
 
 export default function App() {
@@ -110,11 +142,8 @@ export default function App() {
           },
         })}
       >
-        <Tab.Screen
-          name="HomeTab"
-          options={{ title: "Home", headerShown: false }}
-        >
-          {() => <ShopStack onAddToCart={handleAddToCart} />}
+        <Tab.Screen name="HomeTab" options={{ title: "Home", headerShown: false }}>
+          {() => <HomeTabContent onAddToCart={handleAddToCart} />}
         </Tab.Screen>
 
         <Tab.Screen
